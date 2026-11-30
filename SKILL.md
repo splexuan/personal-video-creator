@@ -13,6 +13,10 @@ description: "把一句话想法、角色或产品素材、音频、脚本或参
 - **先取参照再动笔。** 有对口模板就用模板；写正文前取 **1 条**题材最接近的外部样本全文当锚点，看清它的分段密度与细节层级，然后另写当前故事。不凭通用的视频生成知识自创结构。
 - **主动承担设计。** 场景、摄影、表演、声音和节奏由你决定，不把这些留给用户补齐。
 
+## 技能是只读的
+
+使用过程中不修改本技能：不把成片经验、新案例、外部项目写回任何册子、模板或脚本。规则只在维护时由用户提出并改动。一次生成的成败是 n=1，不构成修改依据；复盘结论写进当次回复，不落盘。
+
 ## 写稿前的三行（不写，不进正文）
 
 动笔前先在草稿里写清三行，写完再写提示词正文。这三行不进入生成稿。
@@ -42,18 +46,14 @@ description: "把一句话想法、角色或产品素材、音频、脚本或参
 
 | 当前任务 | 读取资料 | 交付 |
 | --- | --- | --- |
-| 只有一个想法，需要方案或创意 | [创意发散](references/creative-divergence.md)、[导演设计](references/directing.md)、[类型索引](references/video-types.md)；生活情景再读[生活情景](references/life-scenes.md) | 几个机制不同的候选与胜出理由；不同的观看路径、事件机制与结尾。只要创意时不强行展开全文 |
-| 写新稿、找具体写法参照 | [结构规则总则](references/external-library/structural-rules.md)，再进对应分册（[故事记录](references/external-library/structures/story.md)／[展示表演](references/external-library/structures/showcase.md)／[动作奇观](references/external-library/structures/action.md)／[过程交互](references/external-library/structures/process.md)／[画风技法](references/external-library/structures/style.md)／[通用结构](references/external-library/structures/core.md)）；按题材在[提示词库索引](references/external-library/index.md)取 1 条 ★，到同目录 `samples-*.md` 读全文 | 按选中的结构块组织正文。★ 只用来校准密度与粒度，不照抄题材、不几篇取平均 |
-| 多镜或多人物（对话、双人互动、分镜稿） | 先排[镜头表](references/shot-table.md)：平面图三句＋每镜一行（机位／入画／视线／一个动作／其他人／光／末帧），再写正文 | 一张填满的表，以及由表渲染出的正文；表里的空格默认值就是模型会自己补的 |
-| 写完整提示词、改已有提示词 | [共用写法](references/video-core.md)、所选[模板](assets/templates/)、[摄影与画面设计](references/cinematography.md)；新做镜头方案加[导演设计](references/directing.md) | 构图、光影、调度、镜头发展、表演与衔接写全的完整提示词；小范围修改保留已有设计 |
-| 提供视频，要求反推、复刻或换人复用 | [视频逆向与复刻](references/video-reverse-engineering.md)、[共用写法](references/video-core.md)、按题材选一个模板 | 核实时间轴与镜头；优先交付可整段复制的完整提示词及必要参考图。要素材包时再附逐镜稿、首尾帧 |
-| 舞蹈、热舞、手势舞或编舞主导的 MV | [舞蹈导演](references/dance-performance.md)；整支舞重编读[完整编排](references/dance-composition.md)，素材未定读[创作准备](references/dance-preparation.md) | 有记忆点、节奏、发展、高光与结束关系的表演，动作与摄影细化；判断是否补参考图 |
-| 打斗、追逐、群战、冲撞等对抗片 | [动作密度与节奏](references/pacing.md)、[动作与受力语法](references/action-craft.md)、[机位可行性与冲击预算](references/camera-feasibility.md)；用冲击帧时读[动作视觉重音](references/impact-frames.md) | **先定动作单元总数（目标落地值的两到三倍），再按幅度指标排"放倒、多人同时在场、持续抓握、机位低于腰"，最后才写画面** |
-| 反馈"像减速／站在原地等时间／节奏不紧凑" | [动作密度与节奏](references/pacing.md)、[反馈与维护](references/feedback.md)、`scripts/motion-audit.py` | 用运动能量实测定位死区与错位重音，按密度指标与四条硬写法改稿；给数据，不给感觉描述 |
-| 反馈"一直在动但不像打斗" | [动作密度与节奏](references/pacing.md) 第三节、`scripts/fight-metrics.py` | 量高强度帧占比、爆发帧、峰均比与音频峰值，再按"放倒／多人／抓握／低机位"重排，不靠加快动作频率 |
-| 客观判断一条动作片够不够快、打没打实 | 同上两册，跑两个脚本 | 逐秒运动能量、最长近静止、最高点落位、帧复制；强度分布、爆发比例、峰均比、音频峰值，并按经验阈值给对照结论 |
-| 成片复盘、更新指南 | [反馈与维护](references/feedback.md) | 有依据的评价、必要修改，以及经用户同意的记录更新 |
-| 参考自己以前的满意作品 | 仓库 `archive/` 中的个人归档（若存在） | 借用有效的表演与叙事方法，另写当前故事；归档不随技能分发 |
+| 只有一个想法，需要方案或创意 | [创意发散](references/creative-divergence.md)、[导演设计](references/directing.md)、[类型索引](references/video-types.md)；生活情景再读[生活情景](references/life-scenes.md) | 几个机制不同的候选与胜出理由；只要创意时不强行展开全文 |
+| 写新稿或改稿（含找写法参照） | [结构规则总则](references/external-library/structural-rules.md)与对应分册，按题材取 1 条 ★ 读全文；再读[共用写法](references/video-core.md)、所选[模板](assets/templates/)、[摄影与画面设计](references/cinematography.md) | 构图、光影、调度、表演与衔接写全的完整提示词；小范围修改保留已有设计 |
+| 多镜或多人物（对话、双人互动、分镜稿） | 先排[镜头表](references/shot-table.md)：平面图三句＋每镜一行，再写正文 | 一张填满的表，以及由表渲染出的正文 |
+| 提供视频，要求反推、复刻或换人复用 | [视频逆向与复刻](references/video-reverse-engineering.md)、[共用写法](references/video-core.md)、按题材选一个模板 | 核实时间轴与镜头；优先交付可整段复制的完整提示词 |
+| 舞蹈、热舞、手势舞或编舞主导的 MV | [舞蹈导演](references/dance-performance.md)；整支舞重编读[完整编排](references/dance-composition.md)，素材未定读[创作准备](references/dance-preparation.md) | 有记忆点、节奏、发展、高光与结束关系的表演，动作与摄影细化 |
+| 打斗、追逐、群战、冲撞等对抗片 | [动作密度与节奏](references/pacing.md)、[动作与受力语法](references/action-craft.md)、[机位可行性与冲击预算](references/camera-feasibility.md) | 先定动作单元总数（目标落地值两到三倍），再按幅度指标排"放倒、多人同时在场、持续抓握、机位低于腰"，最后写画面 |
+| 反馈"慢／不紧凑／不像打斗"，或要客观判断一条动作片 | [动作密度与节奏](references/pacing.md)、[反馈与维护](references/feedback.md)、`scripts/motion-audit.py`、`scripts/fight-metrics.py` | 用运动能量、最长近静止、最高点落位与强度分布给数据，再按密度指标改稿；不给感觉描述 |
+| 成片复盘、参考自己以前的作品 | [反馈与维护](references/feedback.md)、`archive/`（若存在） | 有依据的评价与改法；只诊断，不改技能，也不把结论写回册子 |
 
 多类素材混用、喜剧笑点安排或逐镜修复时，按需读[外部方法参考](references/external-methods.md)；研读外部提示词的提炼方法见[提示词研读](references/external-cases.md)。
 
