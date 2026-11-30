@@ -7,6 +7,10 @@
 
 | 来源 | 链接 | 已读范围 | 许可状态 | 本项目如何用 |
 | --- | --- | --- | --- | --- |
+| Emily2040 / seedance-2.0 | https://github.com/Emily2040/seedance-2.0 | SKILL.md、shot-table、allocation-model、capability-map、retake-protocol、directors-read | MIT | 改写为「每镜只买一样」「可见链」与镜头表的每镜锚点；未转载原文 |
+
+| 来源 | 链接 | 已读范围 | 许可状态 | 本项目如何用 |
+| --- | --- | --- | --- | --- |
 | ZeroLu / awesome-seedance-2.5 | https://github.com/ZeroLu/awesome-seedance-2.5 | 21 条完整提示词 | 页面未见 LICENSE，按"保留所有权利"理解 | 方法摘要；全文随技能收录，作写稿锚点（见第二节） |
 | LearnPrompt / awesome-seedance | https://github.com/LearnPrompt/awesome-seedance | 831 条记录、27 个模板的结构块／指导／陷阱 | 代码 MIT；策展内容 CC BY 4.0；prompt 与媒体归原作者 | 方法摘要 + 结构规则改写（`references/external-library/structural-rules.md`）；45 条全文作锚点 |
 | jijiutong / ai-visual-director | https://github.com/jijiutong/ai-visual-director | 导演、镜头预算、运动、表演、提示词组装相关文件与 2 条文字示例 | 未逐项核对，仅作方法研读 | 改写为[导演设计](references/directing.md)的一部分 |
