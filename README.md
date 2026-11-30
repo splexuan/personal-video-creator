@@ -35,6 +35,7 @@ references/
 ├── platform-notes.md          平台规格与语法，逐条标证据等级
 ├── prompt-self-check.md       交付前逐段推演与修正
 ├── failure-modes.md           已知失败模式：现象 → 根因 → 改法
+├── shot-table.md              镜头表：多镜/多人先锁几何，再写正文
 ├── video-reverse-engineering.md  参考视频反推、换人复用
 ├── life-scenes.md / dance-*.md   分类型方法
 ├── feedback.md                成片反馈与维护流程

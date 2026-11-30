@@ -13,6 +13,18 @@ description: "把一句话想法、角色或产品素材、音频、脚本或参
 - **先取参照再动笔。** 有对口模板就用模板；写正文前取 **1 条**题材最接近的外部样本全文当锚点，看清它的分段密度与细节层级，然后另写当前故事。不凭通用的视频生成知识自创结构。
 - **主动承担设计。** 场景、摄影、表演、声音和节奏由你决定，不把这些留给用户补齐。
 
+## 冲突时按什么顺序取舍
+
+规则会互相打架（比如"关键镜头写到接触级"和"一拍三件上限"）。按下面的顺序从上往下取舍，**下面的让给上面的**：
+
+1. 安全、权利、平台政策；
+2. 用户明确说过的要求；
+3. 连续性：身份、空间、时间、道具与声音的状态；
+4. 物理因果与可读性——观众看不出发生的事情，等于没发生；
+5. 本技能自己的默认（模板字段、文风偏好、篇幅习惯）。
+
+**本技能的默认是最先让位的，不是最后。** 牺牲了哪一条，在交付时说明改了什么、为什么，让用户可以自己决定要不要换回来。
+
 ## 入口与按需阅读
 
 先读[默认约定](references/defaults.md)。本次任务的具体要求优先于其中任何默认值。
@@ -21,6 +33,7 @@ description: "把一句话想法、角色或产品素材、音频、脚本或参
 | --- | --- | --- |
 | 只有一个想法，需要方案或创意 | [创意发散](references/creative-divergence.md)、[导演设计](references/directing.md)、[类型索引](references/video-types.md)；生活情景再读[生活情景](references/life-scenes.md) | 几个机制不同的候选与胜出理由；不同的观看路径、事件机制与结尾。只要创意时不强行展开全文 |
 | 写新稿、找具体写法参照 | [结构规则总则](references/external-library/structural-rules.md)，再进对应分册（[故事记录](references/external-library/structures/story.md)／[展示表演](references/external-library/structures/showcase.md)／[动作奇观](references/external-library/structures/action.md)／[过程交互](references/external-library/structures/process.md)／[画风技法](references/external-library/structures/style.md)／[通用结构](references/external-library/structures/core.md)）；按题材在[提示词库索引](references/external-library/index.md)取 1 条 ★，到同目录 `samples-*.md` 读全文 | 按选中的结构块组织正文。★ 只用来校准密度与粒度，不照抄题材、不几篇取平均 |
+| 多镜或多人物（对话、双人互动、分镜稿） | 先排[镜头表](references/shot-table.md)：平面图三句＋每镜一行（机位／入画／视线／一个动作／其他人／光／末帧），再写正文 | 一张填满的表，以及由表渲染出的正文；表里的空格默认值就是模型会自己补的 |
 | 写完整提示词、改已有提示词 | [共用写法](references/video-core.md)、所选[模板](assets/templates/)、[摄影与画面设计](references/cinematography.md)；新做镜头方案加[导演设计](references/directing.md) | 构图、光影、调度、镜头发展、表演与衔接写全的完整提示词；小范围修改保留已有设计 |
 | 提供视频，要求反推、复刻或换人复用 | [视频逆向与复刻](references/video-reverse-engineering.md)、[共用写法](references/video-core.md)、按题材选一个模板 | 核实时间轴与镜头；优先交付可整段复制的完整提示词及必要参考图。要素材包时再附逐镜稿、首尾帧 |
 | 舞蹈、热舞、手势舞或编舞主导的 MV | [舞蹈导演](references/dance-performance.md)；整支舞重编读[完整编排](references/dance-composition.md)，素材未定读[创作准备](references/dance-preparation.md) | 有记忆点、节奏、发展、高光与结束关系的表演，动作与摄影细化；判断是否补参考图 |

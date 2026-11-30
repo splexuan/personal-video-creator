@@ -567,7 +567,15 @@ def check_dialogue_fit(text):
     return [(PASS, "台词时长", "台词都能在段内念完（语速 %.1f–%.1f 音拍/秒）" % (slow, fast))]
 
 
-def lint(text, duration=None, images=None, action=False, beats=False):
+def check_shots(text):
+    """多镜/多人稿要求先有镜头表：含机位与末帧的表头。只查有没有，不查填得对不对。"""
+    rows = [l for l in text.split("\n") if l.strip().startswith("|")]
+    if any(("机位" in r or "机位侧" in r) and ("末帧" in r or "结束" in r) for r in rows):
+        return [(PASS, "镜头表", "有含机位与末帧的镜头表")]
+    return [(WARN, "镜头表", "多镜稿却没排镜头表（机位／入画／视线／一个动作／其他人／光／末帧）；空格会由模型用默认值填，见 references/shot-table.md")]
+
+
+def lint(text, duration=None, images=None, action=False, beats=False, shots=False):
     declared, raw, explicit = declared_duration(text)
     if duration is None:
         duration = declared
@@ -589,13 +597,15 @@ def lint(text, duration=None, images=None, action=False, beats=False):
     results += check_dialogue_fit(text)
     if beats:
         results += check_beats(text)
+    if shots:
+        results += check_shots(text)
     results += check_camera(text)
     if action:
         results += check_action(text)
     return results, duration, raw
 
 
-def report(name, results, declared, raw, duration, images, action, beats=False):
+def report(name, results, declared, raw, duration, images, action, beats=False, shots=False):
     print("=" * 66)
     print("文件：%s" % name)
     print("声明时长：%s   参考图：%s   模式：%s"
@@ -688,7 +698,7 @@ def main():
     if "--selftest" in args:
         return selftest()
 
-    path, duration, images, action, beats = None, None, None, False, False
+    path, duration, images, action, beats, shots = None, None, None, False, False, False
     i = 0
     while i < len(args):
         a = args[i]
@@ -700,6 +710,8 @@ def main():
             action = True; i += 1; continue
         if a == "--beats":
             beats = True; i += 1; continue
+        if a == "--shots":
+            shots = True; i += 1; continue
         if a.startswith("-"):
             print("未知参数：%s" % a); print(__doc__); return 2
         path = a; i += 1
@@ -709,8 +721,8 @@ def main():
         return 2
 
     text = read(path)
-    results, eff_duration, raw = lint(text, duration, images, action, beats)
-    return report(os.path.basename(path), results, eff_duration, raw, eff_duration, images, action, beats)
+    results, eff_duration, raw = lint(text, duration, images, action, beats, shots)
+    return report(os.path.basename(path), results, eff_duration, raw, eff_duration, images, action, beats, shots)
 
 
 if __name__ == "__main__":
