@@ -44,8 +44,15 @@ def slug(heading):
 
 
 def md_files():
-    return [p for p in glob.glob(os.path.join(ROOT, "**", "*.md"), recursive=True)
-            if "/.git/" not in p.replace("\\", "/") and "/.workbuddy/" not in p.replace("\\", "/")]
+    """排除仓库内部的 .git 与 .workbuddy 缓存；只按相对路径判断，
+    否则技能装在 ~/.workbuddy/skills/ 下时会被整目录排除。"""
+    out = []
+    for p in glob.glob(os.path.join(ROOT, "**", "*.md"), recursive=True):
+        r = os.path.relpath(p, ROOT).replace("\\", "/")
+        if r.startswith(".git/") or r.startswith(".workbuddy/") or "/.git/" in r:
+            continue
+        out.append(p)
+    return out
 
 
 # ---------- 1 & 2 链接与锚点 ----------
