@@ -21,9 +21,9 @@ description: "把一句话想法、角色或产品素材、音频、脚本或参
 
 只有以下情形才动技能：用户明确要求；同一条失败在不同片子上重复出现；平台规格有可核对的新证据；已有规则与官方口径冲突。前两类属维护决定，后两类是可核对的事实。
 
-## 写稿前的四行（不写，不进正文）
+## 写稿前的五行（不写，不进正文）
 
-动笔前先在草稿里写清四行，写完再写提示词正文。这四行不进入生成稿。
+动笔前先在草稿里写清五行，写完再写提示词正文。这五行不进入生成稿。
 
 1. **观看承诺**：一句话，观众最后记住哪一个画面。
 2. **平面图**：关键地标在哪、机位在哪一侧、两个人各朝哪。写不出这句，空间就会在成片里漂。
@@ -58,7 +58,7 @@ description: "把一句话想法、角色或产品素材、音频、脚本或参
 | 舞蹈、热舞、手势舞或编舞主导的 MV | [舞蹈导演](references/dance-performance.md)；整支舞重编读[完整编排](references/dance-composition.md)，素材未定读[创作准备](references/dance-preparation.md) | 有记忆点、节奏、发展、高光与结束关系的表演，动作与摄影细化 |
 | 打斗、追逐、群战、冲撞等对抗片 | [动作密度与节奏](references/pacing.md)、[动作与受力语法](references/action-craft.md)、[机位可行性与冲击预算](references/camera-feasibility.md) | 先定动作单元总数，再按幅度指标排"放倒、多人同时在场、持续抓握、机位低于腰"，最后写画面 |
 | 反馈"慢／不紧凑／不像打斗" | [动作密度与节奏](references/pacing.md)、`scripts/motion-audit.py`、`scripts/fight-metrics.py` | 用运动能量、最长近静止、最高点落位与强度分布给数据，再按密度指标改稿；不给感觉描述 |
-| 成片复盘、参考自己以前的作品 | [反馈与维护](references/feedback.md)、`archive/`（若存在） | 有依据的评价与改法；只诊断，不改技能 |
+| 成片复盘 | [反馈与维护](references/feedback.md) | 有依据的评价与改法；只诊断，不改技能 |
 
 多类素材混用、喜剧笑点安排或逐镜修复时，按需读[外部方法参考](references/external-methods.md)；研读外部提示词的提炼方法见[提示词研读](references/external-cases.md)。
 

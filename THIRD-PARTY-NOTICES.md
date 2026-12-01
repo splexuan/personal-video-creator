@@ -17,7 +17,7 @@
 | 62656456 / ai-storyboard-director-v5.2 | https://github.com/62656456/ai-storyboard-director-v5.2 | 精编版决策＋全量版部分内容 | 未逐项核对，仅作方法研读 | 同上 |
 | liyue-aigc / seedance-2-5-fight-director | https://github.com/liyue-aigc/seedance-2-5-fight-director | 12 个参考文件（约 185 KB）全量阅读 | **无 LICENSE 文件** | 只吸收方法、不复制原文，改写为动作与机位两册 |
 | Arvin《AI 打斗的关键一击：冲击帧与闪帧提示词实战》 | https://vibeshot.club/courses/db35b227-98ee-4992-8bce-5eeb0fff2291/learn?lesson=2a58bddc-1285-4ecd-b154-8cc0cac4c70e | 阅读全文，未播放示范视频 | 课程内容，无转载授权 | 只提炼写法，改写为[动作视觉重音](references/impact-frames.md) |
-| 《电影级 AI 舞蹈视频编舞导演》 | 文稿由使用者提供，归档在 `archive/sources/` | 27 节原文 | 使用者提供，未确认可再分发 | 改写为舞蹈三册；原稿不随技能分发 |
+| 《电影级 AI 舞蹈视频编舞导演》 | 文稿由使用者提供，原件不随技能分发 | 27 节原文 | 使用者提供，未确认可再分发 | 改写为舞蹈三册（[舞蹈导演](references/dance-performance.md) 等），原稿不入库 |
 
 ## 二、转载的提示词原文
 

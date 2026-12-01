@@ -147,7 +147,7 @@ def check_orphans(files):
         corpus += open(f, encoding="utf-8").read()
     for f in glob.glob(os.path.join(ROOT, "scripts", "*.py")):
         corpus += open(f, encoding="utf-8", errors="replace").read()
-    skip_dirs = ("archive", "evals")
+    skip_dirs = ("evals",)
     orphans = []
     for sub in ("references", "assets", "scripts"):
         for f in glob.glob(os.path.join(ROOT, sub, "**", "*"), recursive=True):
