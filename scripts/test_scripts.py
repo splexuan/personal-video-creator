@@ -91,6 +91,8 @@ def test_offline():
     lp = load("lint-prompt")
     bad, _, _ = lp.lint(lp.BAD, images=2, action=True)
     good, _, _ = lp.lint(lp.GOOD, images=2, action=True)
+    good25, _, _ = lp.lint(lp.GOOD_25, images=2, version="2.5")
+    assert not [r for r in good25 if r[0] == lp.FAIL], "lint 对 2.5 写法正例误报"
     bad_fail = {r[1] for r in bad if r[0] == lp.FAIL}
     good_fail = [r for r in good if r[0] == lp.FAIL]
     assert {"残留", "时间戳", "素材指派"} <= bad_fail, "lint 漏报了反例：%s" % bad_fail
@@ -99,20 +101,21 @@ def test_offline():
     import os
     fix_dir = os.path.join(HERE, "fixtures")
     # (images, 预期 FAIL 数, 必含 FAIL 类别, 必含 WARN 类别, 说明)
+    # 默认入口是 2.0；带绝对时间轴的稿子按 2.5 口径回归
     expect = {
-        "english-annotations.txt": (None, 0, set(), set(), "英文机位注释不算占位符"),
-        "rework-duration.txt": (None, 0, set(), set(), "复刻稿里的「参考视频 30 秒」不当作声明时长"),
-        "nested-timeline.txt": (None, 0, set(), set(), "镜头内嵌套子时间线不报断档"),
-        "leftover-placeholder.txt": (None, 7, {"残留"}, {"时间戳", "负向约束"}, "模板说明与占位符必须报出来"),
-        "broken-timeline.txt": (None, 2, {"时间戳"}, set(), "断档与总时长不符各报一条"),
-        "zh-subtitle.txt": (1, 0, set(), set(), "合法画面字幕不算字段标题、不与约束冲突"),
-        "conflict-subtitle.txt": (None, 1, {"约束冲突"}, set(), "「不要字幕」与正文【】字幕必须对撞"),
-        "conflict-dialogue-music.txt": (None, 2, {"约束冲突"}, set(), "「不要台词／不要音乐」与正文内容必须对撞"),
-        "over-long-duration.txt": (None, 0, set(), {"平台上限"}, "45 秒超出单次 4–30 秒给警告"),
+        "english-annotations.txt": (None, 0, set(), set(), "英文机位注释不算占位符", "2.5"),
+        "rework-duration.txt": (None, 0, set(), set(), "复刻稿里的「参考视频 30 秒」不当作声明时长", "2.5"),
+        "nested-timeline.txt": (None, 0, set(), set(), "镜头内嵌套子时间线不报断档", "2.5"),
+        "leftover-placeholder.txt": (None, 7, {"残留"}, {"负向约束"}, "模板说明与占位符必须报出来", "2.0"),
+        "broken-timeline.txt": (None, 2, {"时间戳"}, set(), "断档与总时长不符各报一条", "2.5"),
+        "zh-subtitle.txt": (1, 0, set(), set(), "合法画面字幕不算字段标题、不与约束冲突", "2.5"),
+        "conflict-subtitle.txt": (None, 1, {"约束冲突"}, set(), "「不要字幕」与正文【】字幕必须对撞", "2.5"),
+        "conflict-dialogue-music.txt": (None, 2, {"约束冲突"}, set(), "「不要台词／不要音乐」与正文内容必须对撞", "2.5"),
+        "over-long-duration.txt": (None, 0, set(), {"平台上限"}, "45 秒超出单次 4–30 秒给警告", "2.5"),
     }
-    for name, (imgs, want_fail, cats, warns, why) in expect.items():
+    for name, (imgs, want_fail, cats, warns, why, ver) in expect.items():
         body = open(os.path.join(fix_dir, name), encoding="utf-8").read()
-        res, _, _ = lp.lint(body, images=imgs)
+        res, _, _ = lp.lint(body, images=imgs, version=ver)
         got_cats = {r[1] for r in res if r[0] == lp.FAIL}
         got_warns = {r[1] for r in res if r[0] == lp.WARN}
         got = sum(1 for r in res if r[0] == lp.FAIL)

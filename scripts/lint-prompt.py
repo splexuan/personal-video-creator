@@ -15,10 +15,10 @@
   8 台词：{} 内超过 30 字的句子（字幕与配音都容易出错）
   9 负向约束：是否集中在结尾，而不是散在前半段
  10 约束冲突：写了"不要字幕／不要台词／不要音乐"，正文里却还有对应内容
- 11 平台上限：按入口版本核对时长与素材数（2.0 是 4–15 秒、9 图、3 视频、3 音频；
-    2.5 是 4–30 秒、30 图、10 视频、10 音频；不声明版本按 2.5 口径，落在两版差异区时提示）
+ 11 平台上限：按入口版本核对时长与素材数（默认 2.0 是 4–15 秒、9 图、3 视频、3 音频；
+    2.5 是 4–30 秒、30 图、10 视频、10 音频；不声明版本按默认的 2.0 口径）
  12 动作片（--action）：禁用静态词、动作动词粗估
- 13 入口版本（--version）：2.0 时正文里的绝对时间区间判失败；2.5 沿用首尾相接检查
+ 13 入口版本（--version）：默认 2.0，正文里的绝对时间区间判失败；显式指定 2.5 才改按首尾相接检查
  14 约束计数：负向约束里有没有"第 N 个镜头"这类模型数不了的元指令
  15 约束条目：负向约束条目超过 8 条时提示精简成组
  16 约束重复：负向约束条目与正文说同一件事时提示删掉一处
@@ -27,16 +27,17 @@
     python lint-prompt.py draft.txt
     python lint-prompt.py draft.txt --duration 12 --images 2 --action
     python lint-prompt.py draft.txt --beats        # 生活/对白戏：查一拍是否塞了多个动作
-    python lint-prompt.py draft.txt --version 2.0  # 2.0 入口：正文只写镜头顺序，不写绝对秒数
-    python lint-prompt.py draft.txt --version 2.5  # 2.5 入口：整数秒时间戳可响应，仍查首尾相接
+    python lint-prompt.py draft.txt                 # 默认按 2.0 查：正文只写镜头顺序，不写绝对秒数
+    python lint-prompt.py draft.txt --version 2.0  # 显式 2.0：同上
+    python lint-prompt.py draft.txt --version 2.5  # 2.5 入口：整数秒时间戳可响应，改查首尾相接
     python lint-prompt.py --selftest
 
 退出码：0 = 无阻断问题；1 = 有 FAIL；2 = 参数或文件错误。
 
 边界：本脚本只判"形式"，不判"好不好看"。密度是否真够、受力对不对、身份会不会漂，
 仍需 prompt-self-check 与成片核对；动作动词计数只是粗估，不等于动作单元数。
-2.0 与 2.5 对时间戳的口径不同，用 --version 声明入口版本；不声明时按两版都能接受的
-写法检查（时间戳只查连续性，不判对错）。"""
+默认入口是 Seedance 2.0：不声明版本时按 2.0 查，正文里的绝对时间区间判失败。
+用户明确指定 2.5 时加 --version 2.5，改按 2.5 的时间轴与平台上限检查。"""
 
 import os
 import re
@@ -44,8 +45,10 @@ import sys
 
 PASS, WARN, FAIL = "PASS", "WARN", "FAIL"
 
-# 入口版本：2.0 按镜头顺序工作、不响应正文里的绝对秒数；2.5 才响应整数秒时间戳
+# 入口版本：默认 2.0（按镜头顺序工作、不响应正文里的绝对秒数）；
+# 用户明确指定 2.5 时才用 2.5（响应整数秒时间戳）
 VERSIONS = ("2.0", "2.5", "unknown")
+DEFAULT_VERSION = "2.0"
 
 # 各版本的平台硬上限。数值来自官方文档，不是本脚本的经验值：
 #   2.0 —— 火山方舟 2.0 教程 82379/2291680 与字节 2.0 发布文：9 图 / 3 视频 / 3 音频；
@@ -56,8 +59,8 @@ PLATFORM_LIMITS = {
     "2.0": {"dur_max": 15, "images": 9, "images_rec": 5, "videos": 3, "audios": 3},
     "2.5": {"dur_max": 30, "images": 30, "images_rec": 8, "videos": 10, "audios": 10},
 }
-# 不声明版本时按 2.5 口径（较宽），并在数字落进两版差异区时提示 2.0 会更严
-DEFAULT_LIMITS = "2.5"
+# 不声明版本时按默认版本（2.0）取数；显式声明 2.5 时才放宽
+DEFAULT_LIMITS = "2.0"
 
 
 def read(path):
@@ -179,7 +182,7 @@ def check_residue(text):
     return out
 
 
-def check_timeline(text, duration, version="unknown"):
+def check_timeline(text, duration, version=DEFAULT_VERSION):
     out = []
     ranges = extract_ranges(text)
     # 版本判定与连续性判定共用同一套解析结果，不另写正则，避免漏判
@@ -629,7 +632,7 @@ def check_conflict(text):
     return out
 
 
-def check_limits(text, duration, images, version="unknown"):
+def check_limits(text, duration, images, version=DEFAULT_VERSION):
     """平台硬上限：按入口版本取数。
 
     2.0 与 2.5 的上限不同（2.0 单次 4–15 秒、9 图、3 视频、3 音频；
@@ -852,7 +855,7 @@ def check_shots(text):
     return [(WARN, "镜头表", "多镜稿却没排镜头表（机位／入画／视线／一个动作／其他人／光／末帧）；空格会由模型用默认值填，见 references/shot-table.md")]
 
 
-def lint(text, duration=None, images=None, action=False, beats=False, shots=False, version="unknown"):
+def lint(text, duration=None, images=None, action=False, beats=False, shots=False, version=DEFAULT_VERSION):
     declared, raw, explicit = declared_duration(text)
     if duration is None:
         duration = declared
@@ -886,7 +889,7 @@ def lint(text, duration=None, images=None, action=False, beats=False, shots=Fals
 
 
 def report(name, results, declared, raw, duration, images, action, beats=False, shots=False,
-           version="unknown"):
+           version=DEFAULT_VERSION):
     print("=" * 66)
     print("文件：%s" % name)
     head = "声明时长：%s   参考图：%s   模式：%s" \
@@ -918,7 +921,23 @@ BAD = """生成一条[总时长]秒、[画幅]的动作视频，时长 12 秒。
 不要字幕。
 """
 
+# 正例按默认版本（2.0）写：镜头顺序，不出现绝对秒数
 GOOD = """▍格式
+12 秒，16:9，三个相连镜头。
+▍主体
+@图片1 定义男主外观；@图片2 定义女主外观。成片中始终只有这两个人。
+▍镜头
+镜头1：他侧身让过，脚在地砖上滑出半步。
+镜头2：对手一拳砸在卷闸上，卷闸凹进去一块。
+镜头3：他抓住对手衣领往侧面拽，两人一起撞进积水里。
+▍动作密度
+动作单元 28 个，写作密度 2.3 单元/秒。
+▍约束
+保持两人面部结构与服装一致。不要字幕，不要 BGM。
+"""
+
+# 同一支片的 2.5 写法：连续整数秒时间轴。只在 --version 2.5 下算正例
+GOOD_25 = """▍格式
 12 秒，16:9，三个相连镜头。
 ▍主体
 @图片1 定义男主外观；@图片2 定义女主外观。成片中始终只有这两个人。
@@ -933,10 +952,10 @@ GOOD = """▍格式
 """
 
 CONFLICT = """总时长 12 秒，9:16 竖屏。
-▍时间
-[00:00-00:04] 她拎着袋子进门。
-[00:04-00:08] 她蹲下捡菜。
-[00:08-00:12] 她走向客厅。
+▍镜头
+镜头1：她拎着袋子进门。
+镜头2：她蹲下捡菜。
+镜头3：她走向客厅。
 ▍字幕
 【第一章：回家】
 ▍台词
@@ -961,8 +980,12 @@ def selftest():
     ok = True
     bad, _, _ = lint(BAD, images=2, action=True)
     good, _, _ = lint(GOOD, images=2, action=True)
+    good25, _, _ = lint(GOOD_25, images=2, version="2.5")
     bad_f = [r for r in bad if r[0] == FAIL]
     good_f = [r for r in good if r[0] == FAIL]
+    good25_f = [r for r in good25 if r[0] == FAIL]
+    if good25_f:
+        print("[失败] 2.5 写法正例报出 FAIL：%s" % good25_f); ok = False
     cats = {r[1] for r in bad_f}
     for need in ("残留", "时间戳", "素材指派"):
         if need not in cats:
@@ -979,7 +1002,7 @@ def selftest():
     if "字段标题" in warn_cats:
         print("[失败] 合法画面字幕仍被当成字段标题"); ok = False
 
-    # ---- 入口版本：2.0 判绝对时间区间，2.5 与 unknown 沿用旧判定 ----
+    # ---- 入口版本：默认 2.0（拦绝对时间区间），显式 --version 2.5 才放宽 ----
     v20 = fixture("version-2.0-timestamps.txt")
     if v20:
         res20, _, _ = lint(v20, version="2.0")
@@ -989,8 +1012,8 @@ def selftest():
         if any(r[0] == FAIL and r[1] == "时间戳" for r in res25):
             print("[失败] 2.5 入口不该按 2.0 的口径判 FAIL"); ok = False
         res_un, _, _ = lint(v20)
-        if any(r[0] == FAIL and r[1] == "时间戳" for r in res_un):
-            print("[失败] 不声明版本时不该判 FAIL"); ok = False
+        if not any(r[0] == FAIL and r[1] == "时间戳" for r in res_un):
+            print("[失败] 不声明版本时没按默认的 2.0 口径判 FAIL"); ok = False
 
     # ---- 平台上限按版本取数：2.0 比 2.5 严，不能混用 ----
     over = "生成一条 20 秒、16:9 的短片。\n@图片1 定义主角。\n"
@@ -1037,7 +1060,7 @@ def selftest():
     if ok:
         print("[通过] 反例命中 %d 个 FAIL（%s）；正例 0 FAIL" % (len(bad_f), "、".join(sorted(cats))))
         print("[通过] 约束冲突报 2 条；字段标题与画面字幕已区分")
-        print("[通过] 2.0 拦绝对时间区间、2.5 与不声明版本沿用旧判定")
+        print("[通过] 默认按 2.0 拦绝对时间区间；显式 --version 2.5 才放宽")
         print("[通过] 平台上限按版本取数：2.0 拦 9 张与 15 秒，2.5 按 30 张与 30 秒判")
         print("[通过] 负向约束：元指令判 FAIL、条目过多与重复判 WARN")
         print("[提示] 正例剩余 WARN：%s" % ([r[2] for r in good if r[0] == WARN] or "无"))
@@ -1056,7 +1079,7 @@ def main():
         return selftest()
 
     path, duration, images, action, beats, shots = None, None, None, False, False, False
-    version = "unknown"
+    version = DEFAULT_VERSION
     i = 0
     while i < len(args):
         a = args[i]
