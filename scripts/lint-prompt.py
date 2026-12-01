@@ -15,7 +15,8 @@
   8 台词：{} 内超过 30 字的句子（字幕与配音都容易出错）
   9 负向约束：是否集中在结尾，而不是散在前半段
  10 约束冲突：写了"不要字幕／不要台词／不要音乐"，正文里却还有对应内容
- 11 平台上限：时长是否落在 4–30 秒、参考图是否超过 30 张（推荐 1–8）、视频/音频是否超过 10 段
+ 11 平台上限：按入口版本核对时长与素材数（2.0 是 4–15 秒、9 图、3 视频、3 音频；
+    2.5 是 4–30 秒、30 图、10 视频、10 音频；不声明版本按 2.5 口径，落在两版差异区时提示）
  12 动作片（--action）：禁用静态词、动作动词粗估
  13 入口版本（--version）：2.0 时正文里的绝对时间区间判失败；2.5 沿用首尾相接检查
  14 约束计数：负向约束里有没有"第 N 个镜头"这类模型数不了的元指令
@@ -45,6 +46,18 @@ PASS, WARN, FAIL = "PASS", "WARN", "FAIL"
 
 # 入口版本：2.0 按镜头顺序工作、不响应正文里的绝对秒数；2.5 才响应整数秒时间戳
 VERSIONS = ("2.0", "2.5", "unknown")
+
+# 各版本的平台硬上限。数值来自官方文档，不是本脚本的经验值：
+#   2.0 —— 火山方舟 2.0 教程 82379/2291680 与字节 2.0 发布文：9 图 / 3 视频 / 3 音频；
+#          2.0 提示词指南 82379/2222480：单次 4–15 秒（时长由入口参数给）。
+#   2.5 —— 官方 2.5 提示词指南 82379/2607689：30 图 / 10 视频 / 10 音频，单次 4–30 秒。
+# 见 references/platform-notes.md 第一节与第七节。
+PLATFORM_LIMITS = {
+    "2.0": {"dur_max": 15, "images": 9, "images_rec": 5, "videos": 3, "audios": 3},
+    "2.5": {"dur_max": 30, "images": 30, "images_rec": 8, "videos": 10, "audios": 10},
+}
+# 不声明版本时按 2.5 口径（较宽），并在数字落进两版差异区时提示 2.0 会更严
+DEFAULT_LIMITS = "2.5"
 
 
 def read(path):
@@ -616,23 +629,61 @@ def check_conflict(text):
     return out
 
 
-def check_limits(text, duration, images):
-    """平台硬上限：种子口径为单次 4–30 秒、图 30 张（推荐 1–8）、视频/音频各 10 段。"""
+def check_limits(text, duration, images, version="unknown"):
+    """平台硬上限：按入口版本取数。
+
+    2.0 与 2.5 的上限不同（2.0 单次 4–15 秒、9 图、3 视频、3 音频；
+    2.5 单次 4–30 秒、30 图、10 视频、10 音频），混用会把平台会拒的稿子判成通过。
+    不声明版本时按 2.5 的宽口径判定，但落在 2.0 更严的区间时提示一句。
+    """
     out = []
+    key = version if version in PLATFORM_LIMITS else DEFAULT_LIMITS
+    lim = PLATFORM_LIMITS[key]
+    strict = PLATFORM_LIMITS["2.0"] if key != "2.0" else None
+
     if duration is not None:
         if duration < 4:
             out.append((WARN, "平台上限", "声明 %.1f 秒低于单次最短 4 秒（Seedance 口径）；他入口按实际界面核对" % duration))
-        elif duration > 30:
-            out.append((WARN, "平台上限", "声明 %.1f 秒超出单次 4–30 秒；若用长视频模式（30–180 秒）或他入口可忽略" % duration))
+        elif duration > lim["dur_max"]:
+            if key == "2.0":
+                out.append((WARN, "平台上限", "声明 %.1f 秒超出 2.0 单次上限 %d 秒；2.0 没有长视频模式，需拆成多段生成"
+                            % (duration, lim["dur_max"])))
+            else:
+                out.append((WARN, "平台上限", "声明 %.1f 秒超出单次 4–%d 秒；若用长视频模式（30–180 秒）或他入口可忽略"
+                            % (duration, lim["dur_max"])))
         else:
-            out.append((PASS, "平台上限", "时长 %.1f 秒在 4–30 秒区间内（Seedance 口径）" % duration))
+            out.append((PASS, "平台上限", "时长 %.1f 秒在 %s 入口的 4–%d 秒区间内"
+                        % (duration, key, lim["dur_max"])))
+            if strict and duration > strict["dur_max"]:
+                out.append((WARN, "平台上限", "但 2.0 入口单次只到 %d 秒；本稿按 %s 写，换 2.0 需分段"
+                            % (strict["dur_max"], key)))
+
     if images is not None:
-        if images > 30:
-            out.append((FAIL, "平台上限", "参考图 %d 张超过上限 30 张" % images))
-        elif images > 8:
-            out.append((WARN, "平台上限", "参考图 %d 张超出推荐 1–8 张的稳定区间" % images))
+        if images > lim["images"]:
+            out.append((FAIL, "平台上限", "参考图 %d 张超过 %s 入口上限 %d 张"
+                        % (images, key, lim["images"])))
+        elif images > lim["images_rec"]:
+            out.append((WARN, "平台上限", "参考图 %d 张超出 %s 入口推荐 1–%d 张的稳定区间"
+                        % (images, key, lim["images_rec"])))
         else:
-            out.append((PASS, "平台上限", "参考图 %d 张在推荐区间内" % images))
+            out.append((PASS, "平台上限", "参考图 %d 张在 %s 入口推荐区间内" % (images, key)))
+        if strict and images > strict["images"]:
+            out.append((WARN, "平台上限", "但 2.0 入口最多 %d 张参考图；本稿 %d 张在 2.0 会被拒"
+                        % (strict["images"], images)))
+    else:
+        # 没给 --images 时，正文里的标签数就是至少要上传的图数——超上限照样是平台会拒
+        img_pat = re.compile(r"@\s*(?:图片|Image)\s*(\d+)", re.I)
+        tagged = {int(m.group(1)) for m in img_pat.finditer(text)}
+        n = len(tagged)
+        if n > lim["images"]:
+            out.append((FAIL, "平台上限", "正文用了 %d 个图片标签，超过 %s 入口上限 %d 张"
+                        % (n, key, lim["images"])))
+        elif n > lim["images_rec"]:
+            out.append((WARN, "平台上限", "正文用了 %d 个图片标签，超出 %s 入口推荐 1–%d 张的稳定区间"
+                        % (n, key, lim["images_rec"])))
+        if strict and n > strict["images"]:
+            out.append((WARN, "平台上限", "但 2.0 入口最多 %d 张参考图；本稿 %d 张在 2.0 会被拒"
+                        % (strict["images"], n)))
 
     pat = re.compile(r"@\s*(视频|Video|音频|Audio)\s*(\d+)", re.I)
     buckets = {}
@@ -640,9 +691,13 @@ def check_limits(text, duration, images):
         buckets.setdefault(m.group(1).lower(), set()).add(int(m.group(2)))
     vids = buckets.get("视频", set()) | buckets.get("video", set())
     auds = buckets.get("音频", set()) | buckets.get("audio", set())
-    for label, s in (("视频", vids), ("音频", auds)):
-        if len(s) > 10:
-            out.append((FAIL, "平台上限", "%s素材 %d 段超过上限 10 段" % (label, len(s))))
+    for label, s, cap in (("视频", vids, lim["videos"]), ("音频", auds, lim["audios"])):
+        if len(s) > cap:
+            out.append((FAIL, "平台上限", "%s素材 %d 段超过 %s 入口上限 %d 段"
+                        % (label, len(s), key, cap)))
+        if strict and len(s) > strict["videos" if label == "视频" else "audios"]:
+            out.append((WARN, "平台上限", "但 2.0 入口%s素材只到 %d 段；换 2.0 需减量"
+                        % (label, strict["videos" if label == "视频" else "audios"])))
 
     m = re.search(r"(\d{1,3})\s*(?:格|宫格|格栅)", text)
     if m and int(m.group(1)) > 15:
@@ -817,7 +872,7 @@ def lint(text, duration=None, images=None, action=False, beats=False, shots=Fals
     results += check_neg_items(text)
     results += check_neg_duplicate(text)
     results += check_conflict(text)
-    results += check_limits(text, duration, images)
+    results += check_limits(text, duration, images, version)
     results += check_format(text)
     results += check_dialogue_fit(text)
     if beats:
@@ -937,6 +992,31 @@ def selftest():
         if any(r[0] == FAIL and r[1] == "时间戳" for r in res_un):
             print("[失败] 不声明版本时不该判 FAIL"); ok = False
 
+    # ---- 平台上限按版本取数：2.0 比 2.5 严，不能混用 ----
+    over = "生成一条 20 秒、16:9 的短片。\n@图片1 定义主角。\n"
+    res_20, _, _ = lint(over, images=12, version="2.0")
+    if not any(r[0] == FAIL and r[1] == "平台上限" and "9 张" in r[2] for r in res_20):
+        print("[失败] 2.0 入口没拦下超过 9 张参考图"); ok = False
+    res_25, _, _ = lint(over, images=12, version="2.5")
+    if any(r[0] == FAIL and r[1] == "平台上限" for r in res_25):
+        print("[失败] 2.5 入口不该按 2.0 的素材上限判 FAIL：%s"
+              % [r[2] for r in res_25 if r[0] == FAIL]); ok = False
+    if not any(r[0] == WARN and r[1] == "平台上限" and "2.0" in r[2] for r in res_25):
+        print("[失败] 2.5 入口用了 2.0 会拒的素材数时没有提示"); ok = False
+    res_20b, _, _ = lint(over, images=12, version="2.0")
+    if not any(r[0] == WARN and r[1] == "平台上限" and "15 秒" in r[2] for r in res_20b):
+        print("[失败] 2.0 入口的 15 秒上限没提示"); ok = False
+
+    # ---- 没给 --images 时，正文里的标签数就是至少要上传的图数 ----
+    lim = fixture("version-2.0-limits.txt")
+    if lim:
+        r20, _, _ = lint(lim, version="2.0")
+        if not any(r[0] == FAIL and r[1] == "平台上限" and "12 个图片标签" in r[2] for r in r20):
+            print("[失败] 2.0 入口没从正文标签数判出超过 9 张"); ok = False
+        r25, _, _ = lint(lim, version="2.5")
+        if any(r[0] == FAIL and r[1] == "平台上限" for r in r25):
+            print("[失败] 2.5 入口不该按 2.0 的图片上限判 FAIL"); ok = False
+
     # ---- 负向约束的质量：元指令 FAIL，条目过多与重复 WARN ----
     meta = fixture("neg-meta-count.txt")
     if meta:
@@ -958,6 +1038,7 @@ def selftest():
         print("[通过] 反例命中 %d 个 FAIL（%s）；正例 0 FAIL" % (len(bad_f), "、".join(sorted(cats))))
         print("[通过] 约束冲突报 2 条；字段标题与画面字幕已区分")
         print("[通过] 2.0 拦绝对时间区间、2.5 与不声明版本沿用旧判定")
+        print("[通过] 平台上限按版本取数：2.0 拦 9 张与 15 秒，2.5 按 30 张与 30 秒判")
         print("[通过] 负向约束：元指令判 FAIL、条目过多与重复判 WARN")
         print("[提示] 正例剩余 WARN：%s" % ([r[2] for r in good if r[0] == WARN] or "无"))
     return 0 if ok else 1
