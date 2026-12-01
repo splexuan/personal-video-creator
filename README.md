@@ -24,7 +24,8 @@ THIRD-PARTY-NOTICES.md         来源、许可与平台口径出处
 references/
 ├── defaults.md                默认约定（语言、画幅、字段写法、成本），可被本次要求覆盖
 ├── video-types.md             18 类内容与模板入口
-├── video-core.md              多类型共用写法
+├── video-core.md              多类型共用写法、可见链、切点规则
+├── output-layer.md            输出层：内部决策与交付正文的分离、预算裁决、约束织入
 ├── creative-divergence.md     创意发散与方案淘汰
 ├── directing.md               观看终点、视觉主意、镜头决策
 ├── cinematography.md          构图、光影、运动与画面强度
@@ -50,7 +51,7 @@ assets/
 ├── templates/                 19 份内容模板（18 类，舞蹈另有单人舞短版）+ 1 份舞蹈参考图提示词
 └── modifiers/                 5 组可叠加的画风与制作方法
 scripts/                       仓库自检、交付前校验（lint-prompt）、成片实测与回归样本
-evals/                         12 条行为评测（发散、单元数、素材标签、冲突、平台边界）
+evals/                         15 条行为评测（发散、单元数、素材标签、冲突、平台边界、输出层、预算、不改技能）
 archive/                       个人材料（旧偏好、作品案例、外部文稿、未验收草稿），不属于技能内容
 ```
 

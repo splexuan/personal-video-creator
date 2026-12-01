@@ -4,7 +4,7 @@
 
 只查"不需要判断力、但最容易漏掉"的项目，判断力留给提示词自检与看片。
 
-检查项：
+检查项（共 16 类）：
   1 模板残留：使用说明、提示语、方括号占位符
   2 时间戳：是否连续（1 秒内缝隙给警告、更大断档判失败）、结尾是否等于声明时长
   3 素材标签：编号是否从 1 连续、数量是否与实际上传数一致、有没有无依据的 @1 写法
@@ -17,24 +17,34 @@
  10 约束冲突：写了"不要字幕／不要台词／不要音乐"，正文里却还有对应内容
  11 平台上限：时长是否落在 4–30 秒、参考图是否超过 30 张（推荐 1–8）、视频/音频是否超过 10 段
  12 动作片（--action）：禁用静态词、动作动词粗估
+ 13 入口版本（--version）：2.0 时正文里的绝对时间区间判失败；2.5 沿用首尾相接检查
+ 14 约束计数：负向约束里有没有"第 N 个镜头"这类模型数不了的元指令
+ 15 约束条目：负向约束条目超过 8 条时提示精简成组
+ 16 约束重复：负向约束条目与正文说同一件事时提示删掉一处
 
 用法：
     python lint-prompt.py draft.txt
     python lint-prompt.py draft.txt --duration 12 --images 2 --action
     python lint-prompt.py draft.txt --beats        # 生活/对白戏：查一拍是否塞了多个动作
+    python lint-prompt.py draft.txt --version 2.0  # 2.0 入口：正文只写镜头顺序，不写绝对秒数
+    python lint-prompt.py draft.txt --version 2.5  # 2.5 入口：整数秒时间戳可响应，仍查首尾相接
     python lint-prompt.py --selftest
 
 退出码：0 = 无阻断问题；1 = 有 FAIL；2 = 参数或文件错误。
 
 边界：本脚本只判"形式"，不判"好不好看"。密度是否真够、受力对不对、身份会不会漂，
 仍需 prompt-self-check 与成片核对；动作动词计数只是粗估，不等于动作单元数。
-"""
+2.0 与 2.5 对时间戳的口径不同，用 --version 声明入口版本；不声明时按两版都能接受的
+写法检查（时间戳只查连续性，不判对错）。"""
 
 import os
 import re
 import sys
 
 PASS, WARN, FAIL = "PASS", "WARN", "FAIL"
+
+# 入口版本：2.0 按镜头顺序工作、不响应正文里的绝对秒数；2.5 才响应整数秒时间戳
+VERSIONS = ("2.0", "2.5", "unknown")
 
 
 def read(path):
@@ -156,9 +166,14 @@ def check_residue(text):
     return out
 
 
-def check_timeline(text, duration):
+def check_timeline(text, duration, version="unknown"):
     out = []
     ranges = extract_ranges(text)
+    # 版本判定与连续性判定共用同一套解析结果，不另写正则，避免漏判
+    if version == "2.0":
+        return check_timeline_v20(text, ranges)
+    if version == "2.5":
+        out.append((PASS, "时间戳", "入口版本 2.5：整数秒时间戳可响应，按首尾相接核对"))
     if not ranges:
         out.append((WARN, "时间戳", "未发现时间戳；单镜连续描述可忽略，多段结构应补"))
         return out
@@ -200,6 +215,35 @@ def check_timeline(text, duration):
         out.append((FAIL, "时间戳", "结尾 %.1fs ≠ 声明 %.1fs，差 %.1fs" % (end, duration, end - duration)))
     else:
         out.append((PASS, "时间戳", "%d 段首尾相接，合计 %.1fs" % (len(ranges), end)))
+    return out
+
+
+def check_timeline_v20(text, ranges):
+    """2.0 入口：按镜头顺序工作，不响应正文里的绝对秒数。
+    正文出现绝对时间区间（0-3 秒 / 第 3 秒到第 7 秒 / 镜头1｜0-3 秒）判 FAIL。"""
+    out = []
+    if not ranges:
+        out.append((PASS, "时间戳", "正文没有绝对时间区间，符合 2.0 按镜头顺序的写法"))
+    else:
+        for _, _, raw in ranges[:3]:
+            out.append((FAIL, "时间戳",
+                        "2.0 入口按镜头顺序工作、不响应绝对秒数：正文出现「%s」；"
+                        "改成镜头顺序（镜头1／镜头2…），时长交给入口参数控制，正文里不要写绝对秒数" % raw))
+        if len(ranges) > 3:
+            out.append((FAIL, "时间戳",
+                        "另有 %d 处绝对时间区间未列出（如「%s」）"
+                        % (len(ranges) - 3, ranges[3][2])))
+    # 单独的绝对秒点（不在区间里的），也给个提醒：先去掉已识别的区间原文
+    rest = text
+    for _, _, raw in ranges:
+        rest = rest.replace(raw, " ")
+    secs = [m.group(0) for m in re.finditer(
+        r"第\s*\d+(?:\.\d+)?\s*秒|(?:在|于)\s*\d+(?:\.\d+)?\s*秒(?:处|时|后|内)|"
+        r"\d+(?:\.\d+)?\s*秒(?:处|时)", rest)]
+    if secs:
+        out.append((WARN, "时间戳",
+                    "%d 处单独的绝对秒点（如「%s」）；2.0 下正文只写镜头顺序，不写秒点"
+                    % (len(secs), secs[0])))
     return out
 
 
@@ -331,13 +375,15 @@ def check_headings(text):
     return out
 
 
+# 负向约束句的识别（中文交付稿为主，同时兼容英文稿的 no/avoid/without 写法）
+NEG_LINE = re.compile(r"不要|禁止|避免|不得|不出现|无字幕|无 ?BGM|"
+                       r"\b(?:no|without|avoid|never|do not|don't)\b", re.I)
+
+
 def check_constraints(text):
     out = []
     lines = text.split("\n")
-    # 中文交付稿为主，同时兼容英文稿的 no/avoid/without 写法
-    pat = re.compile(r"不要|禁止|避免|不得|不出现|无字幕|无 ?BGM|"
-                     r"\b(?:no|without|avoid|never|do not|don't)\b", re.I)
-    idx = [i for i, l in enumerate(lines) if pat.search(l)]
+    idx = [i for i, l in enumerate(lines) if NEG_LINE.search(l)]
     if not idx:
         out.append((WARN, "负向约束", "没有找到负向约束句；确无需要可忽略"))
     else:
@@ -346,6 +392,182 @@ def check_constraints(text):
             out.append((WARN, "负向约束", "约束句最早出现在 %.0f%% 处、最晚 %.0f%%，建议集中到结尾" % ((idx[0] + 1) * 100 / len(lines), ratio * 100)))
         else:
             out.append((PASS, "负向约束", "%d 处，集中在结尾" % len(idx)))
+    return out
+
+
+# —— 负向约束的质量：短、具体、成组放结尾；而且不能对模型下"数数"的指令 ——
+
+# 条目级约束词：拆条目后用它切出"要禁止什么"
+NEG_MARK = re.compile(r"不要|请不要|禁止|不得|避免|不出现|不加|别|无|不能|不应|不需要|"
+                       r"\b(?:no|without|avoid|never|do not|don't)\b", re.I)
+# 只剩字段名的行（标题行），比重复时不算证据
+HEADING_LINE = re.compile(r"^\s*(?:[▍#]{1,6}\s*|【[^】\n]{1,24}】|[^：:\n]{0,12}[：:])\s*$")
+# 正文里出现这些词，说明它自己已经在"管住"这件事，才算重复
+NEG_CONTEXT = re.compile(r"不要|禁止|避免|不得|不|无|别|保持|一致|统一|固定|始终|全程|全片")
+# 模型数不了的元指令：第 N 个镜头 / 不增加 / 不超过 N 个镜头 / 保持 N 段结构
+# META_LINE 只收明确是指令的写法，用来认出"负向约束区"里这类行；
+# 正文里的"第四个镜头里他抬头"是镜头指代，不算元指令，不能靠它划区。
+META_LINE = re.compile(
+    r"不(?:要|得|能|可以)?\s*(?:再|额外|擅自|随意)?\s*"
+    r"(?:增加|添加|加入|多出|多拍|插入|添)[^。；\n]{0,8}(?:镜头|分镜)"
+    r"|不(?:要|得|能|可以)?\s*(?:超过|超出|多于|大于|少于)\s*"
+    r"[一二三四五六七八九十百零两\d]+\s*(?:个|段|条)?\s*(?:镜头|分镜)"
+    r"|保持\s*[一二三四五六七八九十百零两\d]+\s*(?:段|个|条)\s*(?:结构|镜头|分镜|画面)"
+    r"|(?:镜头|分镜)\s*(?:数量|个数|总数|数)\s*(?:不(?:要|得|能)?\s*)?"
+    r"(?:超过|超出|多于|大于|少于|最多|至少|等于|为)\s*[一二三四五六七八九十百零两\d]"
+    r"|(?:共|总共|全片|整片)?\s*[一二三四五六七八九十百零两\d]+\s*(?:个|段|条)\s*"
+    r"(?:镜头|分镜)\s*[。．.！!？?]?\s*$")
+# META_COUNT 在 META_LINE 之外，再收"第 N 个镜头""N 个镜头"这类写法（只在约束区里查）
+META_COUNT = re.compile(
+    META_LINE.pattern + "|"
+    r"第\s*[一二三四五六七八九十百零两\d]+\s*(?:个|段|条|部)\s*(?:镜头|分镜|景|场景|画面|段落)"
+    r"|[一二三四五六七八九十百零两\d]+\s*(?:个|段|条)\s*(?:镜头|分镜)")
+
+
+def split_neg_items(line):
+    """把一行拆成一条条负向约束条目：先按标点切，再按约束词切。
+    约束词之前的标签（"约束："之类）会被丢掉，条目本身带约束词，方便直接展示。
+    整段没有约束词、但本身是计数元指令的（"不增加第五个镜头"），整段算一条。"""
+    out = []
+    for seg in re.split(r"[，,；;、。\n]", line):
+        seg = seg.strip()
+        if not seg:
+            continue
+        marks = [m.start() for m in NEG_MARK.finditer(seg)]
+        if not marks:
+            if META_COUNT.search(seg):
+                out.append(seg)
+            continue
+        for j, p in enumerate(marks):
+            end = marks[j + 1] if j + 1 < len(marks) else len(seg)
+            chunk = seg[p:end].strip(" 　:：-—、")
+            if chunk:
+                out.append(chunk)
+    return out
+
+
+def _is_constraint_line(line):
+    """算不算负向约束行：约束句，或本身是计数元指令。"""
+    return bool(NEG_LINE.search(line) or META_LINE.search(line))
+
+
+def negative_block(text):
+    """负向约束区：正文末尾成组的负向约束段。
+    返回 (区内行号下标集合, [(行号, 条目), ...])。"""
+    lines = text.split("\n")
+    idx = [i for i, l in enumerate(lines) if _is_constraint_line(l)]
+    if not idx:
+        return set(), []
+    keep = set()
+    # 从最后一条约束句往前回溯，允许夹着标题行与空行；遇到正文就停
+    for i in range(idx[-1], -1, -1):
+        l = lines[i]
+        if _is_constraint_line(l) or not l.strip() or HEADING_LINE.match(l):
+            keep.add(i)
+        else:
+            break
+    items = []
+    for i in sorted(keep):
+        for it in split_neg_items(lines[i]):
+            items.append((i + 1, it))
+    return keep, items
+
+
+def neg_content(item):
+    """条目里"要禁止什么"的部分：去掉约束词，只留中文。"""
+    return "".join(re.findall(r"[一-鿿]", NEG_MARK.sub(" ", item)))
+
+
+def _bigrams(s):
+    """中文 2-gram 集合；中文分词不可靠，用字级重合做近似判定。"""
+    s = "".join(re.findall(r"[一-鿿]", s))
+    if len(s) < 2:
+        return set()
+    return {s[i:i + 2] for i in range(len(s) - 1)}
+
+
+def check_neg_count(text):
+    """对模型计数的元指令是无效输入：模型不会数镜头，
+    "不增加第五个镜头"这类话要改成镜头顺序与镜头块本身。"""
+    out = []
+    _, items = negative_block(text)
+    hits = []
+    for ln, item in items:
+        for m in META_COUNT.finditer(item):
+            hits.append((ln, item, m.group(0)))
+    if not hits:
+        if items:
+            out.append((PASS, "约束计数", "负向约束里没有让模型计数的元指令"))
+        return out
+    for ln, item, frag in hits[:3]:
+        out.append((FAIL, "约束计数",
+                    "负向约束里有「%s」这类计数元指令（第 %d 行「%s」）；模型不会数镜头，"
+                    "请改用镜头顺序（镜头1／镜头2…）与镜头块本身来控制结构" % (frag, ln, item)))
+    if len(hits) > 3:
+        out.append((FAIL, "约束计数", "另有 %d 处计数元指令未列出" % (len(hits) - 3)))
+    return out
+
+
+def check_neg_items(text):
+    """官方口径：负向约束要短。条目太多会跟场景描述抢注意力。"""
+    out = []
+    _, items = negative_block(text)
+    if not items:
+        return out
+    if len(items) > 8:
+        out.append((WARN, "约束条目",
+                    "%d 条负向约束超过 8 条；官方口径是短、具体、成组放结尾，建议把同类项合成一条" % len(items)))
+    else:
+        out.append((PASS, "约束条目", "%d 条负向约束，在 8 条以内" % len(items)))
+    return out
+
+
+def check_neg_duplicate(text):
+    """负向约束与正文说同一件事：同一件事说两遍会互相稀释注意力。"""
+    out = []
+    lines = text.split("\n")
+    keep, items = negative_block(text)
+    if not items:
+        return out
+    body = [(i + 1, l) for i, l in enumerate(lines)
+            if i not in keep and l.strip() and not HEADING_LINE.match(l)]
+    pairs = []
+    for i, (ln, item) in enumerate(items):
+        c = neg_content(item)
+        if len(c) < 2:
+            continue
+        a = _bigrams(c)
+        if not a:
+            continue
+        hit = None
+        # 与后面的条目比（同一行里的两条也算重复）
+        for j in range(i + 1, len(items)):
+            ln2, item2 = items[j]
+            c2 = neg_content(item2)
+            if len(c2) < 2:
+                continue
+            b = _bigrams(c2)
+            inter = a & b
+            if inter and len(inter) / len(a) >= 0.8 and len(inter) / len(b) >= 0.8:
+                hit = "约束第 %d 条（第 %d 行）「%s」" % (j + 1, ln2, item2)
+                break
+        if hit is None:
+            for bln, l in body:
+                b = _bigrams(l)
+                inter = a & b
+                if not inter or len(inter) / len(a) < 0.8:
+                    continue
+                if not NEG_CONTEXT.search(l):
+                    continue      # 正文没在"管住"这件事，不算重复
+                hit = "正文第 %d 行「%s」" % (bln, l.strip()[:18])
+                break
+        if hit:
+            pairs.append("约束第 %d 条（第 %d 行）「%s」与%s重复" % (i + 1, ln, item, hit))
+    if pairs:
+        out.append((WARN, "约束重复",
+                    "%d 处重复：%s；同一件事说一次就够" % (len(pairs), "；".join(pairs[:3]))))
+    else:
+        out.append((PASS, "约束重复", "负向约束没有和正文重复"))
     return out
 
 
@@ -575,7 +797,7 @@ def check_shots(text):
     return [(WARN, "镜头表", "多镜稿却没排镜头表（机位／入画／视线／一个动作／其他人／光／末帧）；空格会由模型用默认值填，见 references/shot-table.md")]
 
 
-def lint(text, duration=None, images=None, action=False, beats=False, shots=False):
+def lint(text, duration=None, images=None, action=False, beats=False, shots=False, version="unknown"):
     declared, raw, explicit = declared_duration(text)
     if duration is None:
         duration = declared
@@ -586,11 +808,14 @@ def lint(text, duration=None, images=None, action=False, beats=False, shots=Fals
             raw = "由时间线推断"
     results = []
     results += check_residue(text)
-    results += check_timeline(text, duration)
+    results += check_timeline(text, duration, version)
     results += check_labels(text, images)
     results += check_headings(text)
     results += check_dialogue(text)
     results += check_constraints(text)
+    results += check_neg_count(text)
+    results += check_neg_items(text)
+    results += check_neg_duplicate(text)
     results += check_conflict(text)
     results += check_limits(text, duration, images)
     results += check_format(text)
@@ -605,13 +830,17 @@ def lint(text, duration=None, images=None, action=False, beats=False, shots=Fals
     return results, duration, raw
 
 
-def report(name, results, declared, raw, duration, images, action, beats=False, shots=False):
+def report(name, results, declared, raw, duration, images, action, beats=False, shots=False,
+           version="unknown"):
     print("=" * 66)
     print("文件：%s" % name)
-    print("声明时长：%s   参考图：%s   模式：%s"
-          % ("%g 秒（%s）" % (duration, raw) if duration else "未识别",
-             "未给" if images is None else "%d 张" % images,
-             ("动作片" if action else "生活戏（查节拍）" if beats else "普通")))
+    head = "声明时长：%s   参考图：%s   模式：%s" \
+        % ("%g 秒（%s）" % (duration, raw) if duration else "未识别",
+           "未给" if images is None else "%d 张" % images,
+           ("动作片" if action else "生活戏（查节拍）" if beats else "普通"))
+    if version != "unknown":
+        head += "   版本：%s" % version
+    print(head)
     print("=" * 66)
     for level, cat, msg in results:
         print("[%-4s] %s：%s" % (level, cat, msg))
@@ -662,6 +891,17 @@ CONFLICT = """总时长 12 秒，9:16 竖屏。
 """
 
 
+FIX_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures")
+
+
+def fixture(name):
+    """读回归样本；样本不在就返回 None，脚本单独拷走也能用。"""
+    path = os.path.join(FIX_DIR, name)
+    if not os.path.isfile(path):
+        return None
+    return read(path)
+
+
 def selftest():
     ok = True
     bad, _, _ = lint(BAD, images=2, action=True)
@@ -683,9 +923,42 @@ def selftest():
     warn_cats = {r[1] for r in lint("【第一章：回家】\n{你好。}\n")[0] if r[0] == WARN}
     if "字段标题" in warn_cats:
         print("[失败] 合法画面字幕仍被当成字段标题"); ok = False
+
+    # ---- 入口版本：2.0 判绝对时间区间，2.5 与 unknown 沿用旧判定 ----
+    v20 = fixture("version-2.0-timestamps.txt")
+    if v20:
+        res20, _, _ = lint(v20, version="2.0")
+        if not any(r[0] == FAIL and r[1] == "时间戳" for r in res20):
+            print("[失败] 2.0 入口没拦下正文里的绝对时间区间"); ok = False
+        res25, _, _ = lint(v20, version="2.5")
+        if any(r[0] == FAIL and r[1] == "时间戳" for r in res25):
+            print("[失败] 2.5 入口不该按 2.0 的口径判 FAIL"); ok = False
+        res_un, _, _ = lint(v20)
+        if any(r[0] == FAIL and r[1] == "时间戳" for r in res_un):
+            print("[失败] 不声明版本时不该判 FAIL"); ok = False
+
+    # ---- 负向约束的质量：元指令 FAIL，条目过多与重复 WARN ----
+    meta = fixture("neg-meta-count.txt")
+    if meta:
+        res, _, _ = lint(meta)
+        if not any(r[0] == FAIL and r[1] == "约束计数" for r in res):
+            print("[失败] 负向约束里的计数元指令没报 FAIL"); ok = False
+    many = fixture("neg-too-many.txt")
+    if many:
+        res, _, _ = lint(many)
+        if not any(r[0] == WARN and r[1] == "约束条目" for r in res):
+            print("[失败] 负向约束条目过多没告警"); ok = False
+    dup = fixture("neg-duplicate.txt")
+    if dup:
+        res, _, _ = lint(dup)
+        if not any(r[0] == WARN and r[1] == "约束重复" for r in res):
+            print("[失败] 负向约束与正文重复没告警"); ok = False
+
     if ok:
         print("[通过] 反例命中 %d 个 FAIL（%s）；正例 0 FAIL" % (len(bad_f), "、".join(sorted(cats))))
         print("[通过] 约束冲突报 2 条；字段标题与画面字幕已区分")
+        print("[通过] 2.0 拦绝对时间区间、2.5 与不声明版本沿用旧判定")
+        print("[通过] 负向约束：元指令判 FAIL、条目过多与重复判 WARN")
         print("[提示] 正例剩余 WARN：%s" % ([r[2] for r in good if r[0] == WARN] or "无"))
     return 0 if ok else 1
 
@@ -695,10 +968,14 @@ def main():
     if not args:
         print(__doc__)
         return 2
+    if "--help" in args or "-h" in args:
+        print(__doc__)
+        return 0
     if "--selftest" in args:
         return selftest()
 
     path, duration, images, action, beats, shots = None, None, None, False, False, False
+    version = "unknown"
     i = 0
     while i < len(args):
         a = args[i]
@@ -706,6 +983,12 @@ def main():
             duration = float(args[i + 1]); i += 2; continue
         if a == "--images" and i + 1 < len(args):
             images = int(args[i + 1]); i += 2; continue
+        if a == "--version" and i + 1 < len(args):
+            v = args[i + 1]
+            if v not in VERSIONS:
+                print("--version 只能取：%s" % "、".join(VERSIONS))
+                return 2
+            version = v; i += 2; continue
         if a == "--action":
             action = True; i += 1; continue
         if a == "--beats":
@@ -721,8 +1004,9 @@ def main():
         return 2
 
     text = read(path)
-    results, eff_duration, raw = lint(text, duration, images, action, beats, shots)
-    return report(os.path.basename(path), results, eff_duration, raw, eff_duration, images, action, beats, shots)
+    results, eff_duration, raw = lint(text, duration, images, action, beats, shots, version)
+    return report(os.path.basename(path), results, eff_duration, raw, eff_duration, images, action,
+                  beats, shots, version)
 
 
 if __name__ == "__main__":
